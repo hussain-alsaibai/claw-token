@@ -261,7 +261,18 @@ async function main() {
       'No metric is invented. This is a testnet token with no monetary value.',
   };
 
-  for (let i = 0; i < 3; i++) content.facts.push(pick(FACTS));
+  // Draw three DISTINCT facts. Calling pick(FACTS) three times samples with
+  // replacement, which published the same fact twice on 2026-12-01 ("prison
+  // food" at #1 and #3) and three times on 2026-11-29. Shuffle a copy and
+  // slice, so the day's facts are distinct whenever FACTS has at least 3
+  // entries, and degrade to a repetition only when it genuinely cannot.
+  const factCount = Math.min(3, FACTS.length);
+  const factPool = FACTS.slice();
+  for (let i = factPool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [factPool[i], factPool[j]] = [factPool[j], factPool[i]];
+  }
+  content.facts = factPool.slice(0, factCount);
 
   const dir = path.join(__dirname, '../content/daily');
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
