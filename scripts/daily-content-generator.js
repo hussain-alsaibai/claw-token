@@ -176,7 +176,7 @@ async function readChainState() {
   return state;
 }
 
-function buildTweets(s) {
+function buildTweets(s, tweetFact) {
   const tweets = [];
   const fmt = (v, d) => v.toFixed(d).replace(/\.0+$/, '');
 
@@ -210,7 +210,7 @@ function buildTweets(s) {
   }
 
   tweets.push(
-    '🎯 CLAW Fact: ' + pick(FACTS) + '\n\nDid you know?'
+    '🎯 CLAW Fact: ' + tweetFact + '\n\nDid you know?'
   );
   tweets.push(
     "🎉 It's " + realDayOfWeek() + '! Time to stack more CLAW.'
@@ -248,7 +248,7 @@ async function main() {
           rewardPool: state.rewardPool,
         }
       : null,
-    tweets: buildTweets(state),
+    tweets: [],
     facts: [],
     engagement: [
       '🎙️ Question of the day: What made you buy CLAW?',
@@ -273,6 +273,20 @@ async function main() {
     [factPool[i], factPool[j]] = [factPool[j], factPool[i]];
   }
   content.facts = factPool.slice(0, factCount);
+
+  // The "CLAW Fact" tweet must ALSO be distinct from the three listed facts.
+  // It used to call pick(FACTS) independently, so the tweet fact could repeat
+  // one of the day's three facts - it did on 6 of the 18 generated days
+  // (2026-11-16, 11-22, 11-23, 11-25, 11-30, 12-02), including today's
+  // published file ("A lobster's brain is in its throat" appeared as both the
+  // tweet fact and fact #1). Draw the tweet fact from the REMAINING pool, so
+  // the day's four fact mentions are four different facts whenever FACTS
+  // has at least 4 entries, and fall back only when it genuinely cannot.
+  const tweetFact =
+    factPool.length > factCount
+      ? pick(factPool.slice(factCount))
+      : pick(content.facts);
+  content.tweets = buildTweets(state, tweetFact);
 
   const dir = path.join(__dirname, '../content/daily');
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
