@@ -53,6 +53,8 @@ const FACTS = [
   'Lobsters molt their shells to grow',
 ];
 
+const { selectFacts } = require('./content-selection.js');
+
 const MOODS = ['Bullish', 'Diamond', 'Snipping', 'Clawing', 'HODLing', 'Moon-bound'];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -261,31 +263,21 @@ async function main() {
       'No metric is invented. This is a testnet token with no monetary value.',
   };
 
-  // Draw three DISTINCT facts. Calling pick(FACTS) three times samples with
-  // replacement, which published the same fact twice on 2026-12-01 ("prison
-  // food" at #1 and #3) and three times on 2026-11-29. Shuffle a copy and
-  // slice, so the day's facts are distinct whenever FACTS has at least 3
-  // entries, and degrade to a repetition only when it genuinely cannot.
-  const factCount = Math.min(3, FACTS.length);
-  const factPool = FACTS.slice();
-  for (let i = factPool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [factPool[i], factPool[j]] = [factPool[j], factPool[i]];
-  }
-  content.facts = factPool.slice(0, factCount);
-
-  // The "CLAW Fact" tweet must ALSO be distinct from the three listed facts.
-  // It used to call pick(FACTS) independently, so the tweet fact could repeat
-  // one of the day's three facts - it did on 6 of the 18 generated days
-  // (2026-11-16, 11-22, 11-23, 11-25, 11-30, 12-02), including today's
-  // published file ("A lobster's brain is in its throat" appeared as both the
-  // tweet fact and fact #1). Draw the tweet fact from the REMAINING pool, so
-  // the day's four fact mentions are four different facts whenever FACTS
-  // has at least 4 entries, and fall back only when it genuinely cannot.
-  const tweetFact =
-    factPool.length > factCount
-      ? pick(factPool.slice(factCount))
-      : pick(content.facts);
+  // The day's FOUR fact mentions - three listed, plus the "CLAW Fact"
+  // tweet - must be four DIFFERENT facts.
+  //
+  // 2026-12-01: pick(FACTS) three times sampled with replacement, which
+  // published the same fact twice ("prison food" at #1 and #3). The fix
+  // shuffled a copy and sliced three, so the LISTED facts were distinct.
+  // 2026-12-02: the tweet was still a FOURTH, independent draw from the same
+  // pool - outside the array the fix touched - so it could repeat one of the
+  // three. It did on 6 of the 18 generated days.
+  //
+  // The selection now lives in scripts/content-selection.js so it can be
+  // TESTED over the whole set that ships. The tweet fact is drawn from what
+  // is LEFT after the three listed facts are taken, so it cannot collide.
+  const { facts: selectedFacts, tweetFact } = selectFacts(FACTS, 3);
+  content.facts = selectedFacts;
   content.tweets = buildTweets(state, tweetFact);
 
   const dir = path.join(__dirname, '../content/daily');

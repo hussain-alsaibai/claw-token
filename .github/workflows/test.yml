@@ -42,3 +42,28 @@ jobs:
 
       - name: Run Forge tests
         run: forge test -vvv
+
+  content:
+    name: Daily content selection
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      # The day's FOUR fact mentions - three listed, plus the "CLAW Fact"
+      # tweet - must be four DIFFERENT facts. The tweet was a fourth,
+      # INDEPENDENT draw from the same pool, outside the array the 12-01 fix
+      # touched, and it repeated one of the three on 6 of the 18 generated days.
+      #
+      # This job also reads the PUBLISHED files, because the shipped artifact
+      # is what a reader sees - an intermediate array is not.
+      - name: Run content selection tests
+        run: node test/test_content_selection.js

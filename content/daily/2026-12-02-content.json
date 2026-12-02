@@ -1,6 +1,6 @@
 {
   "date": "2026-12-02",
-  "generatedAt": "2026-12-02T05:07:37.493Z",
+  "generatedAt": "2026-12-02T06:11:00.722Z",
   "contract": "0x6ae6829d87eEaE1fFF4006E8BB310f4e92546cB1",
   "network": "Tenderly Virtual TestNet (chainId 84532)",
   "chainVerified": true,
@@ -22,14 +22,14 @@
     "📊 CLAW on-chain state:\n• Total supply: 1,000,000,000 CLAW\n• Burn tax: 2%\n• Total tax: 3%",
     "💎 Supply intact: 1,000,000,000 CLAW minted, 0% burned so far. The claw takes its cut.\n\n#CLAW",
     "💎 Anti-whale: max wallet 2% of supply. Diamond claws only.\n\n#CLAW #HODL",
-    "🎯 CLAW Fact: A lobster's brain is in its throat\n\nDid you know?",
+    "🎯 CLAW Fact: Lobsters taste with their legs\n\nDid you know?",
     "🎉 It's Wednesday! Time to stack more CLAW.",
     "🦞 Red shell = green candle. Always.\n\n#CLAW #Crypto"
   ],
   "facts": [
     "Lobsters can regenerate lost limbs",
-    "Lobsters were once considered prison food",
-    "Lobsters have blue blood"
+    "Lobsters have blue blood",
+    "The largest lobster ever caught was 44 pounds"
   ],
   "engagement": [
     "🎙️ Question of the day: What made you buy CLAW?",
