@@ -314,6 +314,99 @@ async function main() {
     console.log('  burned %       : ' + content.onchain.burnedPct);
   }
   console.log('  files          : content/daily/' + today + '-content.{json,txt}');
+
+  publish(today);
+}
+
+/**
+ * Stage and commit what was just generated.
+ *
+ * 2026-12-06: this ran three times without staging (2026-11-30, 2026-12-05,
+ * 2026-12-06). The generator wrote the file and the file sat untracked until
+ * a human or a daily check noticed. The published content is the product, and
+ * an untracked product is not shipped - it is a draft on a disk nobody reads
+ * from a clone.
+ *
+ * The commit is best-effort: if git is unavailable, misconfigured, or the
+ * network refuses the push, the generation still succeeded and the files are
+ * still on disk. A content file that exists but is not committed is a
+ * recoverable state; a generator that refuses to write because git failed is
+ * not.
+ */
+function publish(today) {
+  const repo = path.join(__dirname, '..');
+  const files = [
+    'content/daily/' + today + '-content.json',
+    'content/daily/' + today + '-content.txt',
+  ];
+  // Returns { ok, out } rather than a bare string: `git push` prints NOTHING on
+  // success when there is nothing to push, and an empty string is falsy. A
+  // truthiness check on stdout reports a successful push as a failure.
+  const run = (cmd, args) => {
+    try {
+      const out = require('child_process')
+        .execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+        .trim();
+      return { ok: true, out };
+    } catch (err) {
+      return { ok: false, out: String(err.stderr || err.message || '').trim() };
+    }
+  };
+
+  // Only commit when there is something to commit.
+  const status = run('status', ['status', '--porcelain', '--', ...files]);
+  if (!status.ok) {
+    console.log('  git unavailable : content written but NOT committed');
+    return;
+  }
+  if (!status.out) {
+    console.log('  git             : already committed, nothing to do');
+    return;
+  }
+
+  // A re-run rewrites the file with a new generatedAt timestamp, so the tree
+  // is always dirty even when the CONTENT is identical. Committing that
+  // churns one commit per run for the same day. Compare the generated
+  // content with what is already committed, ignoring generatedAt, and skip
+  // the commit when only the timestamp moved.
+  const changed = run('diff', ['diff', '--name-only', '--', ...files]);
+  if (changed.ok && changed.out) {
+    const meaningful = changed.out.split('\n').filter(Boolean);
+    const onlyTimestamp = meaningful.every((f) => {
+      const head = run('show', ['show', 'HEAD:' + f]);
+      if (!head.ok) return false;
+      const strip = (s) => s.replace(/"generatedAt":\s*"[^"]*"/, '"generatedAt": "<ts>"');
+      return strip(head.out) === strip(require('fs').readFileSync(path.join(repo, f), 'utf8'));
+    });
+    if (onlyTimestamp) {
+      console.log('  git             : content unchanged (only generatedAt moved) - nothing to commit');
+      return;
+    }
+  }
+
+  run('add', ['add', '--', ...files]);
+  const msg = 'content(daily): the ' + today + ' generated content';
+  const committed = run('commit', [
+    'commit', '-m', msg,
+    '--author', 'OpenClaw <openclaw@users.noreply.github.com>',
+  ]);
+
+  if (!committed.ok) {
+    console.log('  git             : commit FAILED - content written but NOT committed');
+    console.log('                    ' + committed.out.split('\n')[0]);
+    return;
+  }
+  console.log('  git             : committed ' + msg);
+
+  const pushed = run('push', ['push', 'origin', 'HEAD']);
+  if (pushed.ok) {
+    console.log('  git             : pushed to origin');
+  } else {
+    const ahead = run('rev-list', ['rev-list', '--count', '@{u}..HEAD']);
+    console.log('  git             : PUSH FAILED'
+      + (ahead.ok ? ' (' + (ahead.out || '?') + ' commit(s) unpushed)' : ''));
+    console.log('                    ' + pushed.out.split('\n')[0]);
+  }
 }
 
 function s_burnedPct(state) {
