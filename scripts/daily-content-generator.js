@@ -401,11 +401,49 @@ function publish(today) {
   const pushed = run('push', ['push', 'origin', 'HEAD']);
   if (pushed.ok) {
     console.log('  git             : pushed to origin');
-  } else {
+    return;
+  }
+
+  // 2026-12-08: the push failed with a non-fast-forward because another
+  // agent pushed a commit WHILE this content was being generated. The
+  // generator runs unattended, so nobody saw the failure and the content
+  // sat unpushed until the daily check noticed - the same defect class this
+  // step was added to fix, one level up: a local commit is not a ship.
+  //
+  // The right answer is to integrate the remote's work, not to force over
+  // it. Pull with a MERGE (never rebase, never force-push: this repo has
+  // other writers), then push again. If the merge conflicts, leave it for a
+  // human - a conflicted merge in an unattended run is worse than an
+  // unpushed commit.
+  const fetched = run('fetch', ['fetch', 'origin', 'main']);
+  if (!fetched.ok) {
+    console.log('  git             : PUSH FAILED and could not fetch origin');
+    console.log('                    ' + pushed.out.split('\n')[0]);
+    return;
+  }
+
+  const merged = run('merge', [
+    'merge', 'origin/main', '--no-edit',
+    '-m', 'Merge origin/main: work pushed while this content was generated',
+  ]);
+
+  if (!merged.ok) {
     const ahead = run('rev-list', ['rev-list', '--count', '@{u}..HEAD']);
     console.log('  git             : PUSH FAILED'
       + (ahead.ok ? ' (' + (ahead.out || '?') + ' commit(s) unpushed)' : ''));
     console.log('                    ' + pushed.out.split('\n')[0]);
+    console.log('                    merge of origin/main also failed - left for a human');
+    return;
+  }
+
+  const retry = run('push', ['push', 'origin', 'HEAD']);
+  if (retry.ok) {
+    console.log('  git             : pushed after merging origin/main (a concurrent commit landed)');
+  } else {
+    const ahead = run('rev-list', ['rev-list', '--count', '@{u}..HEAD']);
+    console.log('  git             : PUSH FAILED even after merging'
+      + (ahead.ok ? ' (' + (ahead.out || '?') + ' commit(s) unpushed)' : ''));
+    console.log('                    ' + retry.out.split('\n')[0]);
   }
 }
 
