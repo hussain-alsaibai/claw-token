@@ -1,6 +1,6 @@
 {
   "date": "2026-12-28",
-  "generatedAt": "2026-12-28T04:15:03.471Z",
+  "generatedAt": "2026-12-28T06:12:29.201Z",
   "contract": "0x6ae6829d87eEaE1fFF4006E8BB310f4e92546cB1",
   "network": "Tenderly Virtual TestNet (chainId 84532)",
   "chainVerified": true,
@@ -15,21 +15,24 @@
     "totalTaxBps": 300,
     "burned": "0",
     "burnedPct": 0,
-    "rewardPool": "0x000000000000000000000000000000000000dead"
+    "rewardPool": "0x000000000000000000000000000000000000dead",
+    "maxWalletAmount": "20000000000000000000000000",
+    "maxWalletPct": 2,
+    "maxWalletEnabled": true
   },
   "tweets": [
     "🦞 GM Claw Cave! CLAW is live on the Tenderly Virtual TestNet.\nContract: 0x6ae6829d87eEaE1fFF4006E8BB310f4e92546cB1\n\n#CLAW #Base #Morning",
     "📊 CLAW on-chain state:\n• Total supply: 1,000,000,000 CLAW\n• Burn tax: 2%\n• Total tax: 3%",
     "💎 Supply intact: 1,000,000,000 CLAW minted, 0% burned so far. The claw takes its cut.\n\n#CLAW",
     "💎 Anti-whale: max wallet 2% of supply. Diamond claws only.\n\n#CLAW #HODL",
-    "🎯 CLAW Fact: The largest lobster ever caught was 44 pounds\n\nDid you know?",
+    "🎯 CLAW Fact: Lobsters can live to be 100 years old\n\nDid you know?",
     "🎉 It's Monday! Time to stack more CLAW.",
     "🦞 Red shell = green candle. Always.\n\n#CLAW #Crypto"
   ],
   "facts": [
     "Lobsters molt their shells to grow",
-    "Lobsters were once considered prison food",
-    "Lobsters can live to be 100 years old"
+    "Lobsters have blue blood",
+    "The largest lobster ever caught was 44 pounds"
   ],
   "engagement": [
     "🎙️ Question of the day: What made you buy CLAW?",
