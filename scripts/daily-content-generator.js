@@ -33,6 +33,8 @@ const SELECTORS = {
   burnBps: '0x53deb3d6',
   rewardBps: '0x82328ffc',
   totalTaxBps: '0xde126e18',
+  maxWalletAmount: '0xaa4bde28',
+  maxWalletEnabled: '0xd045a329',
   rewardPool: '0x' + 'a', // placeholder, replaced below
 };
 
@@ -127,6 +129,9 @@ async function readChainState() {
     rewardPool: null,
     burned: null,
     burnedPct: null,
+    maxWalletAmount: null,
+    maxWalletEnabled: null,
+    maxWalletPct: null,
     chainId: null,
     error: null,
   };
@@ -143,6 +148,29 @@ async function readChainState() {
     state.burnBps = Number(decodeUint(await ethCall(CONTRACT, SELECTORS.burnBps)));
     state.rewardBps = Number(decodeUint(await ethCall(CONTRACT, SELECTORS.rewardBps)));
     state.totalTaxBps = Number(decodeUint(await ethCall(CONTRACT, SELECTORS.totalTaxBps)));
+
+    // Anti-whale cap: READ from the chain, never written as a literal.
+    //
+    // 2026-12-28: the tweet said "max wallet 2% of supply" from a hardcoded
+    // number in the generator. The live cap IS 2% today, so the published file
+    // was correct - and the generator would have kept printing "2%" after the
+    // owner called setMaxWalletAmount(). A number that is not read is still a
+    // fabricated number; it just has not lied yet.
+    //
+    // Read in its own try/catch, like rewardPool: if these getters are
+    // unavailable the metric is omitted, and an omitted metric is reported by
+    // its ABSENCE. A missing number must never become a made-up one.
+    try {
+      state.maxWalletAmount = decodeUint(await ethCall(CONTRACT, SELECTORS.maxWalletAmount));
+      state.maxWalletEnabled = decodeUint(await ethCall(CONTRACT, SELECTORS.maxWalletEnabled)) !== 0n;
+      state.maxWalletPct = state.totalSupply > 0n
+        ? Number((state.maxWalletAmount * 1000000n) / state.totalSupply) / 10000
+        : 0;
+    } catch (_) {
+      state.maxWalletAmount = null;
+      state.maxWalletEnabled = null;
+      state.maxWalletPct = null;
+    }
 
     // Burned = the DEAD_WALLET's balance. Burned tokens are HELD by the dead
     // wallet, so burned is that balance - NOT totalSupply - balance.
@@ -181,6 +209,15 @@ async function readChainState() {
 function buildTweets(s, tweetFact) {
   const tweets = [];
   const fmt = (v, d) => v.toFixed(d).replace(/\.0+$/, '');
+  // Percent without trailing zeros AND without rounding away a real value:
+  // 2 -> "2", 2.5 -> "2.5", 3.5 -> "3.5".
+  //
+  // The old code used fmt(v, 0) here, which rounded 2.5% to "3%" and 3.5%
+  // to "4%" - a published number that did not match the contract. Tax bps
+  // move in steps of 25, so this was wrong for any non-multiple-of-100 tax.
+  // Today the chain reads 200/300 bps, so the shipped file was correct; a
+  // setTax(250, 100) would have published "3%" and "4%" for 2.5% and 3.5%.
+  const pct = (v) => String(Number(Number(v).toFixed(4)));
 
   if (s.ok) {
     tweets.push(
@@ -190,8 +227,8 @@ function buildTweets(s, tweetFact) {
     tweets.push(
       '📊 ' + s.symbol + ' on-chain state:\n' +
       '• Total supply: ' + commas(Number(s.totalSupply) / 10 ** s.decimals) + ' ' + s.symbol + '\n' +
-      '• Burn tax: ' + fmt(s.burnBps / 100, 0) + '%\n' +
-      '• Total tax: ' + fmt(s.totalTaxBps / 100, 0) + '%'
+      '• Burn tax: ' + pct(s.burnBps / 100) + '%\n' +
+      '• Total tax: ' + pct(s.totalTaxBps / 100) + '%'
     );
     if (s.burned > 0n) {
       tweets.push(
@@ -204,9 +241,13 @@ function buildTweets(s, tweetFact) {
         ' minted, ' + fmt(s.burnedPct, 2) + '% burned so far. The claw takes its cut.\n\n#CLAW'
       );
     }
-    tweets.push(
-      '💎 Anti-whale: max wallet ' + fmt(2, 0) + '% of supply. Diamond claws only.\n\n#CLAW #HODL'
-    );
+    // The cap percentage comes from the chain. If the chain did not give us
+    // one, the tweet is OMITTED rather than filled in from a literal.
+    if (s.maxWalletPct !== null && s.maxWalletPct !== undefined && s.maxWalletEnabled) {
+      tweets.push(
+        '💎 Anti-whale: max wallet ' + pct(s.maxWalletPct) + '% of supply. Diamond claws only.\n\n#CLAW #HODL'
+      );
+    }
   } else {
     tweets.push('🦞 GM Claw Cave! The lobster is awake.\n\n#CLAW #Base #Morning');
   }
@@ -248,6 +289,9 @@ async function main() {
           burned: state.burned.toString(),
           burnedPct: s_burnedPct(state),
           rewardPool: state.rewardPool,
+          maxWalletAmount: state.maxWalletAmount === null ? null : state.maxWalletAmount.toString(),
+          maxWalletPct: state.maxWalletPct,
+          maxWalletEnabled: state.maxWalletEnabled,
         }
       : null,
     tweets: [],
@@ -452,7 +496,14 @@ function s_burnedPct(state) {
   return state.burnedPct === null || state.burnedPct === undefined ? null : state.burnedPct;
 }
 
-main().catch((err) => {
-  console.error('Content generation failed:', err.message);
-  process.exit(1);
-});
+// Exported for test/test_content_metrics.js, which drives buildTweets with a
+// MOCKED chain state and proves the published percentage tracks the chain
+// value instead of a literal. Offline and deterministic - no network.
+module.exports = { buildTweets, readChainState, SELECTORS };
+
+if (require.main === module) {
+  main().catch((err) => {
+    console.error('Content generation failed:', err.message);
+    process.exit(1);
+  });
+}

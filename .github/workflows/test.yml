@@ -67,3 +67,11 @@ jobs:
       # is what a reader sees - an intermediate array is not.
       - name: Run content selection tests
         run: node test/test_content_selection.js
+
+      # Every NUMBER that ships must come from the chain. The generator once
+      # printed the anti-whale cap as a hardcoded 2% - correct on the day it
+      # shipped, and wrong forever after the owner changed the cap. These
+      # tests drive buildTweets() with a mocked chain state, so a literal
+      # fails the test instead of quietly shipping.
+      - name: Run content metric tests
+        run: node test/test_content_metrics.js
